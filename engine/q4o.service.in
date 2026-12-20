@@ -1,0 +1,33 @@
+# The Qwen4 server on @HEAD@, alone or with @WORKER@. tools/install-q4o.sh puts it there and writes /etc/default/q4o.
+[Unit]
+Description=q4o: Qwen4-35B-A3B chat completions on port @SERVE_PORT@
+# without the heartbeat a lost NVMe completion hangs every read
+Requires=nvme-heartbeat.service
+After=nvme-heartbeat.service network-online.target
+Wants=network-online.target
+RequiresMountsFor=@MOUNT@
+# no start limit: it must never stay down; RestartSec spaces the tries
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+# "+": as root. The driver keeps the memory of ended processes until the caches are dropped; the engine sizes its cache by what is free
+ExecStartPre=+/bin/sh -c 'echo 3 > /proc/sys/vm/drop_caches'
+ExecStartPre=+/usr/bin/jetson_clocks
+# Q4O_PACK: the weights, Q4O_SPLIT: empty, or --layers 21-39 --peer @WORKER_CAPS@:@LINK_PORT@; tools/install-q4o.sh writes both. The start tries the other board for five minutes, then systemd starts it again
+EnvironmentFile=/etc/default/q4o
+ExecStart=/usr/local/bin/q4o $Q4O_PACK $Q4O_SPLIT --serve @SERVE_PORT@ -c @CONTEXT@ --hot @DATA@/hot.bin --prefixes @DATA@/prefixes --prefix-gib 8
+# the memory watchdog inside ends the process (exit code 75) below 300 MiB; it wants its pages locked and a real-time thread
+LimitMEMLOCK=infinity
+LimitRTPRIO=20
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=@DATA@
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

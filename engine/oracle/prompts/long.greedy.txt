@@ -1,0 +1,22 @@
+ To build llama.cpp with CUDA support on Linux, follow these steps:
+
+1. **Install Prerequisites**: Ensure you have the CUDA Toolkit installed. The minimum required version is CUDA 11.3. You can install it via your package manager or from NVIDIA's website.
+
+2. **Clone the Repository**:
+   ```bash
+   git clone https://github.com/ggml-org/llama.cpp
+   cd llama.cpp
+   ```
+
+3. **Configure with CMake**: Use CMake to configure the build, enabling the CUDA backend with the `-DGGML_CUDA=ON` flag. You can also specify the CUDA architecture if needed (e.g., `-DCMAKE_CUDA_ARCHITECTURES=80` for Ampere).
+   ```bash
+   cmake -B build -DGGML_CUDA=ON
+   ```
+
+4. **Build the Project**:
+   ```bash
+   cmake --build build --config Release -j
+   ```
+   The `-j` flag enables parallel compilation for faster builds.
+
+5. **Verify the Build**: After building, you can check that the CUDA backend is enabled by running one of the example programs with the `--help` flag or by looking for CUDA-related messages in

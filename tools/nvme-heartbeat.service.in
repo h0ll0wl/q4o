@@ -1,0 +1,13 @@
+# /etc/systemd/system/nvme-heartbeat.service — heals Orin lost NVMe completion IRQs (see tools/nvme-heartbeat.py)
+[Unit]
+Description=NVMe heartbeat (Orin lost-completion workaround)
+RequiresMountsFor=@MOUNT@
+
+[Service]
+User=@USER@
+ExecStart=/usr/bin/python3 -I /usr/local/bin/nvme-heartbeat.py @MOUNT@/heartbeat.bin 100
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

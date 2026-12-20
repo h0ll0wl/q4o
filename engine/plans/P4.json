@@ -1,0 +1,4 @@
+{
+  "types": {"qkvgate": "Q4_K", "output": "Q4_K", "ssmout": "Q4_K", "attnq": "Q4_K", "hc": "Q4_K", "shexp": "Q4_K"},
+  "measured": {"date": "2026-12-17", "kld": 0.0684, "top1": 83.3, "kld_batch": 0.0685, "top1_batch": 82.1, "dense_mb": 1445, "tool_calls": "tools/q4o-smoke.sh passes; agent eval FAILED 2026-12-17, 8/15 against 11/15 (docs/runs/2026-12-17-eval-p4)"}
+}

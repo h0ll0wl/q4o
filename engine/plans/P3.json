@@ -1,0 +1,4 @@
+{
+  "types": {"qkvgate": "IQ3_S", "output": "Q3_K", "ssmout": "IQ3_S", "attnq": "IQ3_S", "hc": "Q4_K", "shexp": "IQ3_S"},
+  "measured": {"date": "2026-12-17", "kld": 0.1727, "top1": 76.1, "kld_batch": 0.1765, "top1_batch": 76.3, "dense_mb": 1194, "tool_calls": "tools/q4o-smoke.sh passes; agent eval not run"}
+}

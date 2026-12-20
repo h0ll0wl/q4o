@@ -1,0 +1,31 @@
+# The first layers on @WORKER@, for q4o.service on @HEAD@, and the MTP layer that guesses the next token. tools/install-q4o.sh puts it there.
+[Unit]
+Description=q4o worker: the first layers of Qwen4-35B-A3B on port @LINK_PORT@
+Requires=nvme-heartbeat.service
+After=nvme-heartbeat.service network-online.target
+Wants=network-online.target
+RequiresMountsFor=@MOUNT@
+# no start limit: it must never stay down; RestartSec spaces the tries
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+# as in q4o.service
+ExecStartPre=+/bin/sh -c 'echo 3 > /proc/sys/vm/drop_caches'
+ExecStartPre=+/usr/bin/jetson_clocks
+# Q4O_PACK, Q4O_SPLIT (--layers 0-20 --draft @DATA@/mtp.q4o): written by tools/install-q4o.sh
+EnvironmentFile=/etc/default/q4o
+ExecStart=/usr/local/bin/q4o $Q4O_PACK $Q4O_SPLIT --worker @LINK_PORT@ -c @CONTEXT@ --hot @DATA@/hot.bin --prefixes @DATA@/prefixes --prefix-gib 8
+LimitMEMLOCK=infinity
+LimitRTPRIO=20
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=@DATA@
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
