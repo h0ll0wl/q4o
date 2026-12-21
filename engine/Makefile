@@ -12,7 +12,7 @@ TESTS    := $(patsubst tests/%.cpp,$(B)/%,$(wildcard tests/test_*.cpp))
 .SECONDARY:
 .PHONY: test pack board-test bench engine clean
 test: $(TESTS) $(B)/fixture/ok $(B)/q4o-pack
-	@set -e; for t in $(TESTS); do $$t $(B)/fixture; done; bash tests/test_convert.sh $(B)/fixture
+	@set -e; for t in $(TESTS); do $$t $(B)/fixture; done; bash tests/test_convert.sh $(B)/fixture; $(PYTHON) tests/test_bf16_edit.py
 
 $(B)/fixture/ok: tests/make_fixture.py
 	@mkdir -p $(B)/fixture
@@ -57,8 +57,14 @@ $(B)/third_party/%.o: third_party/%.cpp third_party/httplib.h Makefile
 	@mkdir -p $(@D)
 	$(CXX) -std=c++20 -O2 $(HTTP) -c $< -o $@
 engine: $(B)/q4o-check $(B)/q4o
+ifeq ($(wildcard $(NVCC)),)  # no CUDA: the commands that need no GPU
+$(B)/q4o: run/host.cpp $(COMMON) $(HDRS)
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) $(filter %.cpp,$^) -o $@
+else
 $(B)/q4o: $(patsubst %,$(B)/run/%.o,cli commands server worker chat tokenizer) $(B)/third_party/httplib.o $(ENGINE)
 	$(NVCC) -arch=sm_87 $^ -lgomp -o $@
+endif
 $(B)/q4o-check: $(B)/run/check.o $(ENGINE)
 	$(NVCC) -arch=sm_87 $^ -lgomp -o $@
 $(BOARD_T) $(B)/bench_expert: $(B)/%: tests/%.cu tests/board_util.h $(ENGINE)

@@ -6,7 +6,10 @@ import numpy as np
 GROUPS = r"output\.weight|blk\.\d+\.(attn_qkv_gate|ssm_out|attn_output|attn_q|hc_(attn|ffn)_(up|down_inject)|ffn_(gate|up|down)_shexp)\.weight"
 SIZES = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}  # u8 i8 u16 i16 u32 i32 f32 bool u64 i64 f64
 
-def get(url, start, n):
+def get(url, start, n):  # or of a local file
+    if not url.startswith("http"):
+        with open(url, "rb") as f:
+            f.seek(start); return f.read(n)
     req = urllib.request.Request(url, headers={"Range": f"bytes={start}-{start + n - 1}"})
     with urllib.request.urlopen(req, timeout=300) as r:
         data = r.read()

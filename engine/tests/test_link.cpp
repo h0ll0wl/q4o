@@ -4,10 +4,22 @@
 #include "link.h"
 #include "qwen4.h"
 #include <cassert>
+#include <atomic>
+#include <arpa/inet.h>
 #include <cstdio>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <thread>
+
+namespace {
+int peer_to(int port) {  // a socket connected to 127.0.0.1:port, as a LAN peer would
+    const int fd = socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in a{};
+    a.sin_family = AF_INET, a.sin_port = htons((uint16_t) port), inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
+    assert(fd >= 0 && connect(fd, (const sockaddr *) &a, sizeof a) == 0);
+    return fd;
+}
+}  // namespace
 
 int main() {
     std::string err;
@@ -99,6 +111,36 @@ int main() {
         assert(m.meet(30, 0) && m.theirs.n_ctx == 4096 && m.err.empty());
         m.w.drop();
         fake.join();
+    }
+    {   // the worker's first-message deadline: a peer that connects and sends nothing is given up on after the deadline, one that sends a proper hello is served
+        const int ls2 = listen_on(0, err);
+        assert(ls2 >= 0);
+        getsockname(ls2, (sockaddr *) &a, &len);
+        std::atomic<int> served = 0;
+        std::thread worker([&] {
+            for (int conn = 0; conn < 2; conn++) {
+                wire w;
+                w.set_up(accept(ls2, nullptr, nullptr), 1);  // 1 s here, not the worker's 10
+                msg_head h;
+                if (!w.recv(h) || h.type != M_HELLO) continue;  // given up on
+                w.set_timeout(0);  // after the hello, reads wait for ever again
+                const hello me{LINK_VERSION, 0, 19, 4096, 512, 0};
+                w.send(M_HELLO, h.seq, 0, &me, sizeof me);
+                served++;
+            }
+        });
+        const int quiet = peer_to(ntohs(a.sin_port));  // connects and sends nothing; the deadline ends it
+        {
+            wire w;
+            w.set_up(peer_to(ntohs(a.sin_port)), 5);  // more than the 1 s the worker spends on the quiet peer first
+            const hello hi{LINK_VERSION, 0, 19, 4096, 512, 0};
+            assert(w.send(M_HELLO, 0, 0, &hi, sizeof hi));
+            msg_head h;
+            assert(w.recv(h) && h.type == M_HELLO);
+        }
+        worker.join();
+        assert(served == 1);
+        close(quiet);  // the quiet peer is still connected: the worker gave it up on by the deadline, not by a close
     }
     puts("test_link OK");
 }

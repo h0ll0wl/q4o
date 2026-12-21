@@ -86,6 +86,33 @@ Q4O_DEFAULTS="--default-temp 1.0 --default-effort medium" tools/install-q4o.sh d
 
 **One board.** `install-q4o.sh one` passes `Q4O_DEFAULTS` the same way, so the head alone also runs P4F at 0.3 and effort medium.
 
+## Another model
+
+`q4o model` changes the packs the installed services run. The sets are the lines of `MODEL_SETS` in `q4o.env`. It runs on the machine that drives
+the boards, in the repository:
+
+```
+make -C engine build/q4o      # once: without CUDA this makes a q4o with only the commands that need no GPU
+engine/build/q4o model            # the packs on each board now, by name
+engine/build/q4o model NAME       # run the set NAME
+engine/build/q4o model default    # and back
+```
+
+It runs `tools/q4o-model.sh`, which does the same without a build. `/usr/local/bin/q4o` on a board cannot do it: the script, the board locks and
+the ssh access to both boards are on the machine with the repository.
+
+It looks for the set's packs on both boards first, and changes nothing if one is missing or a request is running (`--force` cuts that request
+off). Then it stops the head, writes `Q4O_PACK` into `/etc/default/q4o` and restarts, the worker first, and waits up to 120 s for `/health`.
+If that fails, it prints the last 20 journal lines and puts the packs from before back.
+
+- **It stays after a reboot**, until the next switch. `install-q4o.sh one` and `two` keep the packs each board is on; only `install-q4o.sh dense` writes
+  `Q4O_PACK` again, with the packs in `Q4O_DATA`.
+- `Q4O_SPLIT` stays as it is: the layers, the draft and the server's defaults. `/v1/models` gives the same name for every set.
+- The sets share `Q4O_DATA/prefixes` and `hot.bin`. A kept state's name is a hash that begins with the checksums of the pack and its dense
+  file, so a set never loads another's states. They share the size limit, and the oldest go first. `hot.bin` only says which experts to
+  cache first: after a switch the cache may miss a little more often until it has adapted.
+- The boards do not compare their weights when they connect. Change `Q4O_PACK` by hand on both or on neither.
+
 ## Startup order and restart policy
 
 ```mermaid

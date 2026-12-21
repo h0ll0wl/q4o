@@ -85,11 +85,11 @@ Fields that would change the answer, if we ignored them, are refused with a 400 
 | `temperature` | 0 to 2; 0 is greedy. The default is the server's `--default-temp`, which is 0.3 on the service. |
 | `top_k` | 0 to 248320; 0 means all tokens. Default 20. |
 | `top_p` | 0 to 1. Default 0.95. |
-| `seed` | A whole number within ±2^53. Without one, every request gets a random seed. A fixed seed did not make the eval's runs repeat, since the kept states differed between runs (see [quality.md](quality.md)). |
+| `seed` | A whole number within ±2^53. Without one, or with -1, every request gets a random seed. A fixed seed did not make the eval's runs repeat, since the kept states differed between runs (see [quality.md](quality.md)). |
 | `reasoning_effort` | `none`, `low`, `medium` or `high`. The default is the server's `--default-effort`, which is `medium` on the service. See below. |
 | `thinking_budget` | Another limit for the thinking, in tokens (0 to 1048576). Ignored with effort `none`. |
 | `n` | Only 1. |
-| `response_format` | Only `{"type":"text"}`. JSON mode is refused. |
+| `response_format` | Only `{"type":"text"}`. JSON mode, and any value other than that object, is refused. |
 | `stop`, `logprobs`, `logit_bias`, `functions` | Refused, unless null, false or empty. |
 | `frequency_penalty`, `presence_penalty` | Refused, unless 0. |
 

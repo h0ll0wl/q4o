@@ -41,6 +41,7 @@ struct wire {
     ~wire() { drop(); }
     void drop();
     void set_up(int fd, int timeout_s);  // takes the socket; timeout 0: a read waits for ever (a dead peer still ends it, by keepalive)
+    void set_timeout(int seconds);       // the read limit of this socket, without dropping it; 0: a read waits for ever
     bool send(uint16_t type, uint32_t seq, int32_t n_past, const void * body, size_t bytes);
     bool recv(msg_head &);               // false: closed, timed out, or not our protocol
     bool body(void * to, size_t bytes);

@@ -38,13 +38,18 @@ case "$DENSE" in
   p4f|p4o) P=$Q/${DENSE^^}.dense; LAST=20; HEAD=$Q/qwen4.q4o,$P; LOW=$Q/low22.q4o,$P;;
   *) usage;;
 esac
-WORKER="Q4O_PACK=$LOW\nQ4O_SPLIT=--layers 0-$LAST --draft $Q/mtp.q4o" SERVER="Q4O_PACK=$HEAD\nQ4O_SPLIT=--layers $((LAST + 1))-39 --peer ${B#*@}:$LINK_PORT $DEFAULTS"
+files() { WORKER="Q4O_PACK=$LOW\nQ4O_SPLIT=--layers 0-$LAST --draft $Q/mtp.q4o" SERVER="Q4O_PACK=$HEAD\nQ4O_SPLIT=--layers $((LAST + 1))-39 --peer ${B#*@}:$LINK_PORT $DEFAULTS"; }; files  # what the two boards' /etc/default/q4o say
+keep() {  # the packs a board is on, if any; an install does not switch them, q4o model NAME does
+  p=$(ssh $1 "sed -n 's/^Q4O_PACK=//p' /etc/default/q4o" 2>/dev/null || true)
+  [ -n "$p" ] && { [ "$p" = "$2" ] || echo "install-q4o: $3 keeps its packs ($p), not the computed ones; to switch, use: q4o model NAME" >&2; }
+  printf '%s' "$p"
+}
 install() {  # board, unit, the contents of /etc/default/q4o
   tools/engine-run.sh $1 engine -- bash -c "install -m 755 build/q4o /usr/local/bin/q4o && printf '%s\n' \"\$1\" | install -m 644 /dev/stdin /etc/systemd/system/$2.service && printf '$3\n' > /etc/default/q4o && for f in /etc/systemd/system/$2.service.d/*.conf; do [ -e \$f ] && mv \$f \$f.bak; done; systemctl daemon-reload && systemctl enable $2" install "$(render engine/$2.service.in)"
 }
 case "${1:-}" in
-  one) install head q4o "Q4O_PACK=$HEAD\nQ4O_SPLIT=$DEFAULTS"; [ -z "$WORKER_HOST" ] || ssh $B 'sudo systemctl disable --now q4o-worker 2>/dev/null' || true;;
-  two) needs_worker; install worker q4o-worker "$WORKER"; ssh $B 'sudo systemctl restart q4o-worker'; install head q4o "$SERVER";;
+  one) p=$(keep $O "$HEAD" head); [ -n "$p" ] && HEAD=$p; install head q4o "Q4O_PACK=$HEAD\nQ4O_SPLIT=$DEFAULTS"; [ -z "$WORKER_HOST" ] || ssh $B 'sudo systemctl disable --now q4o-worker 2>/dev/null' || true;;
+  two) needs_worker; p=$(keep $O "$HEAD" head); [ -n "$p" ] && HEAD=$p; p=$(keep $B "$LOW" worker); [ -n "$p" ] && LOW=$p; files; install worker q4o-worker "$WORKER"; ssh $B 'sudo systemctl restart q4o-worker'; install head q4o "$SERVER";;
   dense) needs_worker
          ssh $O 'sudo systemctl stop q4o'
          printf "$WORKER\n" | ssh $B 'sudo tee /etc/default/q4o > /dev/null && sudo systemctl restart q4o-worker'

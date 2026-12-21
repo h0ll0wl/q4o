@@ -67,6 +67,13 @@ q4o info   PACK                              # what a pack holds, and whether it
 q4o --help
 ```
 
+And from this repository, on the machine that drives the boards (`make -C engine build/q4o` once; it needs no CUDA):
+
+```
+engine/build/q4o model                       # which packs the services run
+engine/build/q4o model NAME                  # change them, for good: docs/operations.md, "Another model"
+```
+
 Watch it: `ssh SSH_USER@HEAD_HOST journalctl -fu q4o` (one line per request), `curl http://HEAD_HOST:8080/metrics`. More in
 [docs/operations.md](docs/operations.md).
 

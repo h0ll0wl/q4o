@@ -85,7 +85,7 @@ int main(int argc, char ** argv) {
     }
     assert(run("", r, said) == 2);
 
-    assert(run("--help", r, said) == 0 && said.find("q4o convert") != std::string::npos && run("--version", r, said) == 0 && said.starts_with("q4o 0."));
+    assert(run("--help", r, said) == 0 && said.find("q4o convert") != std::string::npos && said.find("q4o model") != std::string::npos && run("--version", r, said) == 0 && said.starts_with("q4o 0."));
     for (const char * c : {"serve", "worker", "run", "info", "check"}) assert(run(std::string(c) + " --help", r, said) == 0 && said.starts_with(std::string("usage: q4o ") + c));
     assert(run("serve Q --port 1 --help", r, said) == 0 && said.find("--default-temp X") != std::string::npos && said.find("--draft") == std::string::npos);
     assert(run("run --help", r, said) == 0 && said.find("--max-tokens, -n N") != std::string::npos && said.find("--trace-blocks") > said.find("study options:"));

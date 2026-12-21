@@ -32,6 +32,7 @@ struct q4o_stats {          // since the context was made
     double bytes = 0, busy_ms = 0;                                       // read; time with a read outstanding
     int64_t guessed = 0, guessed_right = 0;                              // tokens
     double draft_ms = 0;                                                 // for the guesses
+    double draft_part_ms[4] = {};                                         // in mtp_guess: waiting for c->s, the embedding read and dequant, the graph and the logits copy, the sampling
     double book_ms = 0, out_ms = 0;                                      // between two layers, for the experts, not waiting; outside q4o_step
 };
 std::string stats_line(const q4o_stats & from, const q4o_stats & to, double seconds);

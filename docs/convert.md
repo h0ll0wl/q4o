@@ -120,6 +120,16 @@ PYTHONPATH=$LLAMA_CPP_DIR/gguf-py python3 pack/bf16_dense.py $U/BF16/Qwen4-35B-A
 pack/convert.sh $M $Q4O_DATA/p4f --dense P4F=plans/P4.json --imatrix $S/imatrix.gguf --bf16 $S/bf16.gguf
 ```
 
+For an edited model whose own full-precision release is safetensors only, `bf16_dense.py` has nothing to read. Start from the original's `bf16.gguf`
+and take over what the edit changed, then give `convert.sh` the result as `--bf16`:
+
+```
+PYTHONPATH=$LLAMA_CPP_DIR/gguf-py python3 pack/bf16_edit.py https://huggingface.co/OWNER/MODEL/resolve/REVISION $S/bf16.gguf $S/edited.gguf
+```
+
+It replaces the attention outputs and the shared expert's `down` (80 tensors) and prints which layers differ. Compare that with what the release says
+it edited: edits of other dense tensors are not seen.
+
 That also makes the full pack again, beside it (28 GB more). To make only the dense file, use [`q4o-pack` by hand](operations.md#adding-or-rebuilding-a-pack).
 Put `P4F.dense` into `Q4O_DATA` on every board and run `tools/install-q4o.sh one` or `two`.
 

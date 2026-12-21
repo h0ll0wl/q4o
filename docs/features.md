@@ -32,12 +32,14 @@ There is no web page or dashboard of any kind. The server answers four routes, a
 | `q4o worker PACK[,DENSE] --layers 0-B [--port 8090] ...` | The first layers, for a head on the other board. |
 | `q4o run PACK[,DENSE] --prompt TEXT\|--text FILE\|--tokens FILE ...` | One generation to stdout. The prompt goes in as it is, without the chat template. |
 | `q4o convert MODEL.gguf OUT_DIR ...` | Every file one board or two need, from the original GGUF ([convert.md](convert.md)). |
+| `q4o model [status\|NAME] [--force]` | Which packs the installed services run, or change them for good ([operations.md](operations.md#another-model)). From the repository, not on a board. |
 | `q4o info PACK...` | What a pack holds (layers, dense tensors by type, experts, sections), and whether its checksums are right. Exit 1 if not. |
 | `q4o check PACK MODE TOKENS ...` | Runs [`q4o-check`](#correctness-and-speed-checks-q4o-check-and-the-board-tests). |
 
 `q4o --help` lists the commands, `q4o COMMAND --help` its options, `q4o --version` the version. `convert` and `check` run a program beside
-`q4o`, so they work from the build folder (`engine/build/q4o`) and not from `/usr/local/bin`, where only `q4o` is installed. There is no
-terminal chat: use any OpenAI client.
+`q4o`, so they work from the build folder (`engine/build/q4o`) and not from `/usr/local/bin`, where only `q4o` is installed. `model` runs
+`tools/q4o-model.sh`, so it needs the whole repository, on the machine that drives the boards: `make -C engine build/q4o` there, without CUDA,
+makes a `q4o` with the commands that need no GPU (`engine/run/host.cpp`). There is no terminal chat: use any OpenAI client.
 
 **Without a command**, `q4o PACK MODE [options]`: what the units and scripts use, and it stays. Exactly one mode is allowed: `--tokens`,
 `--text`, `--prompt`, `--serve PORT` or `--worker PORT`. The commands are turned into this form (`engine/run/commands.cpp`) and parsed by
@@ -101,6 +103,7 @@ Helpers in `engine/pack/`:
 | `requant.sh TYPE...` | On a board: writes every tensor a plan can change, in TYPE, using llama.cpp's quantizer (`LLAMA_CPP_DIR`) and unsloth's imatrix. `D=DIR` uses another directory, whose `dense.gguf` already exists; `MODEL=FILE` another GGUF. |
 | `requant.py` | Writes those tensors out of the GGUF into one file (`dense.gguf`) for the quantizer. |
 | `bf16_dense.py URL... OUT.gguf [--list]` | Fetches only the dense tensors (361 tensors, 4.46 GB of the 113 GB) from the BF16 GGUF by HTTP range. P4F was made from these. |
+| `bf16_edit.py RELEASE IN.gguf OUT.gguf` | For an edited model released as safetensors only: takes the attention outputs and the shared expert's `down` from it, and prints which layers differ ([how](convert.md#smaller-dense-weights-p4f)). | |
 
 ## Correctness and speed checks: `q4o-check` and the board tests
 
@@ -206,6 +209,7 @@ The `worker_*` series read 0 until the first request after a start, because they
 | setting | where | what |
 |---|---|---|
 | `HEAD_HOST`, `WORKER_HOST`, `SSH_USER`, `DATA_MOUNT`, `Q4O_DATA`, `MODEL_DIR`, `SERVE_PORT`, `LINK_PORT`, `CONTEXT`, `LOCK_DIR`, ... | `q4o.env`, the site file, in the repository's root | Everything that differs between two installations. Not tracked; `q4o.env.example` explains each line. Every current script reads it through `engine/site.sh`, and `engine-run.sh` takes it along to the board. `Q4O_ENV=FILE` uses another one. |
+| `MODEL_SETS` | `q4o.env` | The pack sets `q4o model` can switch to, one per line: name, directory, the head's packs, the worker's. |
 | `Q4O_DATA` | environment of `q4o-check` and the board tests | Where `qwen4.q4o` and scratch files are; without it, the current directory. `engine-run.sh` sets it. |
 | `Q4O_PACK`, `Q4O_SPLIT` | `/etc/default/q4o` on each board, written by `tools/install-q4o.sh` | The weights, and the layers, peer, draft and server defaults. The head has `--layers 21-39 --peer WORKER_HOST:8090 --default-temp 0.3 --default-effort medium`; the worker has `--layers 0-20 --draft Q4O_DATA/mtp.q4o`. |
 | The units | `engine/q4o.service.in`, `engine/q4o-worker.service.in`: templates that `install-q4o.sh` fills from `q4o.env` | `-c 131072`, `--hot`, `--prefixes`, `--prefix-gib 8`; `Restart=always`, `RestartSec=10`, no start limit. Before the start they drop caches and run `jetson_clocks`. See [operations.md](operations.md). |
@@ -230,6 +234,7 @@ The `worker_*` series read 0 until the first request after a start, because they
 | `install-q4o.sh prepare head\|worker` | Once per board: the heartbeat service and its file, `memwatch.py`, and `READY`. | before the first install |
 | `install-q4o.sh one\|two [orig\|p4\|p4f\|p4o]` | Build the engine, install `/usr/local/bin/q4o` and the unit, start, and wait until `/health` answers. `two` sets up the worker as well. Both write `Q4O_DEFAULTS` into `/etc/default/q4o`. The weights default to p4f. Takes both locks. | the way to install |
 | `install-q4o.sh dense orig\|p4\|p4f\|p4o` | Switch the dense weights on both boards without building, by rewriting `/etc/default/q4o` and restarting. | the way to switch |
+| `q4o-model.sh [status\|NAME] [--force]` | What `q4o model` runs. Which pack set the services run, or switch them to another one, for good: it rewrites `Q4O_PACK` on both boards and restarts ([operations.md](operations.md#another-model)). Refuses while a request runs. | the way to change the model |
 | `q4o-smoke.sh [URL]` | 12 checks through curl: a tool call and its result, streaming, kept states, `tool_choice`, the thinking budget, refusals. Takes a few minutes. | after every install |
 | `engine-run.sh head\|worker TARGET [-- CMD]` | Copy `engine/` to a board, build TARGET there, run CMD as root. Holds that board's lock, and stops and restarts the service around the run. | how all board work runs |
 | `bench-two.sh [OPTION VALUE...]` | Reboot both boards, run `run/bench.sh` split over them, and print speeds, over-current events, NVMe timeouts and the guard. Holds both locks. | speed measurements |

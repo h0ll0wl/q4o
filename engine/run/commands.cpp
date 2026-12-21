@@ -46,6 +46,7 @@ constexpr command COMMANDS[] = {
     {"worker", WORKER, "q4o worker PACK[,DENSE] --layers 0-B [options]", "the first layers, for a head on the other board"},
     {"run", RUN, "q4o run PACK[,DENSE] --prompt TEXT | --text FILE | --tokens FILE [options]", "one generation to stdout; speed and statistics to stderr"},
     {"convert", 0, "q4o convert MODEL.gguf OUT_DIR [options]", "make the packs for one board or two from the original model"},
+    {"model", 0, "q4o model [status|NAME] [--force]", "which packs the boards' services run, or change them; from the repository, not on a board"},
     {"info", 0, "q4o info PACK...", "what a pack holds: layers, tensors, sizes, and whether its checksums are right"},
     {"check", 0, "q4o check PACK MODE TOKENS [-n N] [-d MTP]", "compare the engine on this board with the CPU reference"},
 };
@@ -78,7 +79,7 @@ int become(const char * name, const std::string & program, char ** args) {  // a
     const std::string path = std::filesystem::read_symlink("/proc/self/exe", e).parent_path() / program;
     args[0] = (char *) path.c_str();
     execv(path.c_str(), args);
-    fprintf(stderr, "q4o %s: %s: %s; run q4o from the folder it was built in, engine/build\n", name, path.c_str(), strerror(errno));
+    fprintf(stderr, "q4o %s: %s: %s; run q4o from the folder it was built in, engine/build%s\n", name, path.c_str(), strerror(errno), strcmp(name, "model") ? "" : ", in the repository and not on a board");
     return 1;
 }
 
@@ -123,6 +124,7 @@ int start(int argc, char ** argv, request & r) {
         bool help = argc > 2 && (!strcmp(argv[2], "--help") || !strcmp(argv[2], "-h"));
         for (int i = 3; c.bit && i < argc; i += 2) help |= !strcmp(argv[i], "--help") || !strcmp(argv[i], "-h");
         if (first == "convert") return become(c.name, "../pack/convert.sh", argv + 1);
+        if (first == "model") return become(c.name, "../../tools/q4o-model.sh", argv + 1);
         if (help) { print_help(c); return 0; }
         if (first == "check") return become(c.name, "q4o-check", argv + 1);
         if (c.bit) return options(c, argc, argv, r);

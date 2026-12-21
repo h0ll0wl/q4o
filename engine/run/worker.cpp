@@ -4,6 +4,7 @@
 #include "watchdog.h"
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <future>
@@ -23,6 +24,8 @@ struct worker {
     int last_at = -1;
     int early_at = -1;          // the guess for this position is made already, for the case that the one before is right
     int32_t early = -1;
+    int64_t early_made = 0, early_used = 0, late_right = 0, late_wrong = 0;  // guesses of this head's: made early, used from early, made late after a right guess, made late after a wrong/no guess
+    double late_right_ms = 0, late_wrong_ms = 0;  // time spent in the late guesses, which sit on the critical path
 
     bool still_good(wire & w, int pos, int32_t guess, bool & confirmed);
     bool guess_early(wire & w);
@@ -55,6 +58,7 @@ bool worker::guess_early(wire & w) {
     if (!ahead || last_at != pos - 1 || early_at == pos + 1 || c->n_past >= c->n_ctx) return true;
     early = mtp_guess(c, pos, c->hist.back(), last.h, last.how);
     early_at = pos + 1;
+    if (early >= 0) early_made++;
     return early >= 0;
 }
 
@@ -68,7 +72,16 @@ bool worker::step(wire & w, const msg_head & h, const step_ask & a) {  // with g
     c->st.guessed_right += right;
     int32_t g = -1;
     if (c->n_past < c->n_ctx) {
-        g = right && early_at == h.n_past + 1 && a.how == last.how ? early : mtp_guess(c, h.n_past, a.token, last.h, a.how);
+        if (right && early_at == h.n_past + 1 && a.how == last.how) {
+            g = early;
+            early_used++;
+        } else {
+            const auto t = std::chrono::steady_clock::now();
+            g = mtp_guess(c, h.n_past, a.token, last.h, a.how);
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
+            if (right) { late_right_ms += ms; if (g >= 0) late_right++; }
+            else { late_wrong_ms += ms; if (g >= 0) late_wrong++; }
+        }
         if (g < 0) return false;
     }
     early_at = -1;
@@ -174,14 +187,17 @@ int q4o_work(q4o_ctx * c, int port, const char * prefixes, int prefix_gib, const
         const int fd = accept(ls, nullptr, nullptr);
         if (fd < 0) { if (errno == EINTR || errno == ECONNABORTED) continue; perror("q4o: accept"); return 1; }
         wire w;
-        w.set_up(fd, 0);
-        fprintf(stderr, "q4o: a head is here\n");
+        w.set_up(fd, 10);  // the first message must arrive within 10 s, or the connection is dropped
         msg_head h;
-        while (w.recv(h) && k.answer(w, h, in)) {}
+        if (!w.recv(h) || h.type != M_HELLO) { fprintf(stderr, "q4o: no hello within 10 s, dropping the connection\n"); continue; }
+        w.set_timeout(0);  // after the hello, reads wait for ever again
+        fprintf(stderr, "q4o: a head is here\n");
+        while (k.answer(w, h, in) && w.recv(h)) {}
         if (k.sending.valid()) k.sending.get();  // before the line goes
         k.ahead = false, k.last_at = k.early_at = -1;
         q4o_reset(c);
-        fprintf(stderr, "q4o: the head is gone, lowest MemAvailable %d MiB\n", watchdog_low_mib());
+        fprintf(stderr, "q4o: the head is gone, lowest MemAvailable %d MiB, guesses: %lld early made, %lld early used, %lld late right, %lld late wrong, %.1f ms late right, %.1f ms late wrong, parts %.1f %.1f %.1f %.1f ms\n", watchdog_low_mib(), (long long) k.early_made, (long long) k.early_used, (long long) k.late_right, (long long) k.late_wrong, k.late_right_ms, k.late_wrong_ms, c->st.draft_part_ms[0], c->st.draft_part_ms[1], c->st.draft_part_ms[2], c->st.draft_part_ms[3]);
+        k.early_made = k.early_used = k.late_right = k.late_wrong = 0, k.late_right_ms = k.late_wrong_ms = 0, c->st.draft_part_ms[0] = c->st.draft_part_ms[1] = c->st.draft_part_ms[2] = c->st.draft_part_ms[3] = 0;  // after the print: these are this head's
         if (miss_trace && !miss_trace_write(c, miss_trace)) fprintf(stderr, "q4o: cannot write %s\n", miss_trace);
     }
 }

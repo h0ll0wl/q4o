@@ -93,7 +93,7 @@ static job parse_request(const server & s, const std::string & body) {
     for (const char * k : {"stop", "logprobs", "logit_bias", "functions"}) if (const json v = r.value(k, json()); !v.is_null() && v != false && !(v.is_structured() && v.empty())) throw bad_request(std::string(k) + " is not supported");
     for (const char * k : {"frequency_penalty", "presence_penalty"}) if (number(r, k, 0, -2, 2) != 0) throw bad_request(std::string(k) + " is not supported");
     if (number(r, "n", 1, 1, 128, true) != 1) throw bad_request("n must be 1");
-    if (const json f = r.value("response_format", json()); f.is_object() && f.value("type", json()) != "text") throw bad_request("response_format can only be text");
+    if (const json f = r.value("response_format", json()); !f.is_null() && !(f.is_object() && f.value("type", json()) == "text")) throw bad_request("response_format can only be text");
 
     std::string effort = s.default_effort;
     if (const json e = r.value("reasoning_effort", json()); e.is_string()) effort = e;
@@ -130,7 +130,7 @@ static job parse_request(const server & s, const std::string & body) {
 
     // the defaults are the model's own, from the GGUF
     j.sampling = {(float) number(r, "temperature", s.default_temp, 0, 2), (int) number(r, "top_k", 20, 0, N_VOCAB, true), (float) number(r, "top_p", 0.95, 0, 1), (uint64_t) number(r, "seed", -1, -0x1p53, 0x1p53, true)};
-    if (!r.contains("seed") || r["seed"].is_null()) j.sampling.seed = (uint64_t) std::random_device{}() << 32 | std::random_device{}();
+    if (!r.contains("seed") || r["seed"].is_null() || r["seed"].get<double>() == -1) j.sampling.seed = (uint64_t) std::random_device{}() << 32 | std::random_device{}();
     const int room = s.c->n_ctx - (int) j.tok.size();
     if (room < 1) throw bad_request("the prompt has " + std::to_string(j.tok.size()) + " tokens, the context is " + std::to_string(s.c->n_ctx));
     j.n_max = std::min(room, (int) number(r, r.contains("max_completion_tokens") ? "max_completion_tokens" : "max_tokens", room, 1, 1 << 30, true));
@@ -414,7 +414,7 @@ int serve(q4o_ctx * c, const request & r) {
     http.set_error_handler([](const httplib::Request & q, httplib::Response & a) { if (a.body.empty()) fail(a, a.status, q.method + " " + q.path + ": " + httplib::status_message(a.status), "invalid_request_error"); });
 
     std::thread quit([&] { int n; sigwait(&sig, &n); s.stopping = true; http.stop(); });
-    fprintf(stderr, "q4o: %s on port %d, context %d, slots %d %d %d, %zu kept states\n", MODEL, r.port, c->n_ctx, c->n_slots[0], c->n_slots[1], c->n_slots[2], s.prefixes.all.size());
+    fprintf(stderr, "q4o: %s on port %d, context %d, slots %d %d %d, %zu kept states, of any weights\n", MODEL, r.port, c->n_ctx, c->n_slots[0], c->n_slots[1], c->n_slots[2], s.prefixes.all.size());
     const bool ok = http.listen("0.0.0.0", r.port);
     if (!ok && !s.stopping) fprintf(stderr, "q4o: cannot listen on port %d: %s\n", r.port, strerror(errno));
     if (!s.stopping) kill(getpid(), SIGTERM);  // lets the thread end

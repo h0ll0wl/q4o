@@ -24,10 +24,14 @@ void wire::set_up(int f, int timeout_s) {
     const auto set = [&](int level, int what, int v) { setsockopt(fd, level, what, &v, sizeof v); };
     set(IPPROTO_TCP, TCP_NODELAY, 1);
     set(SOL_SOCKET, SO_KEEPALIVE, 1), set(IPPROTO_TCP, TCP_KEEPIDLE, 10), set(IPPROTO_TCP, TCP_KEEPINTVL, 5), set(IPPROTO_TCP, TCP_KEEPCNT, 3);
-    timeval t{timeout_s, 0};
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &t, sizeof t);
-    t.tv_sec = 60;
+    set_timeout(timeout_s);
+    const timeval t{60, 0};
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &t, sizeof t);
+}
+
+void wire::set_timeout(int seconds) {
+    const timeval t{seconds, 0};
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &t, sizeof t);
 }
 
 bool wire::send(uint16_t type, uint32_t seq, int32_t n_past, const void * body, size_t bytes) {

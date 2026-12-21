@@ -133,8 +133,11 @@ bool mtp_past(q4o_ctx * c, int from, int n, const uint16_t * h) {
 int32_t mtp_guess(q4o_ctx * c, int pos, int32_t token, const uint16_t * h, sample_cfg how) {
     mtp_ctx & m = *c->mtp;
     const auto t = std::chrono::steady_clock::now();
+    const auto ms = [](const auto & a, const auto & b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
     CU(cudaStreamSynchronize(c->s));
+    const auto t1 = std::chrono::steady_clock::now();
     if (!embeddings(c, &token, 1)) return -1;
+    const auto t2 = std::chrono::steady_clock::now();
     memcpy(m.h_h, h, HC * 2);
     if (m.to == pos + 1) m.to = pos;  // again, with the right token
     start_at(c, pos);
@@ -144,7 +147,10 @@ int32_t mtp_guess(q4o_ctx * c, int pos, int32_t token, const uint16_t * h, sampl
     else launch(c);
     CU(cudaMemcpyAsync(m.h_logits, m.logits, N_DRAFT * sizeof(float), cudaMemcpyDeviceToHost, c->s));
     CU(cudaStreamSynchronize(c->s));
+    const auto t3 = std::chrono::steady_clock::now();
     const int32_t row = sample(m.h_logits, N_DRAFT, how, c->err);
-    c->st.guessed++, c->st.draft_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
+    const auto t4 = std::chrono::steady_clock::now();
+    c->st.draft_part_ms[0] += ms(t, t1), c->st.draft_part_ms[1] += ms(t1, t2), c->st.draft_part_ms[2] += ms(t2, t3), c->st.draft_part_ms[3] += ms(t3, t4);
+    c->st.guessed++, c->st.draft_ms += ms(t, t4);
     return row < 0 ? -1 : draft_token(row);
 }

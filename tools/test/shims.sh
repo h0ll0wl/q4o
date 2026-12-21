@@ -11,13 +11,14 @@ case $c in
   sudo) exec "$@";;
   flock) say "$@"; while [[ $1 == -* ]]; do shift 2; done; shift; exec "$@";;
   ssh)
-    say "$@"; while [[ $1 == -* ]]; do shift 2; done; shift; cmd=$*
+    say "$@"; while [[ $1 == -* ]]; do shift 2; done; h=${1#*@}; shift; cmd=$*
     case $cmd in
       *"pgrep -x"*) exit 1;;                                  # no other engine runs
       *"tar -C "*) mkdir -p "$SHIM_ROOT/engine/build"; tar -C "$SHIM_ROOT/engine" -xf -; echo binary > "$SHIM_ROOT/engine/build/q4o";;
       *"cat > "*) { printf '  stdin '; md5sum; } >> "$SHIM_LOG";;
       */etc/default/q4o*|*/etc/systemd/system*)
         mkdir -p "$SHIM_ROOT"/etc/{default,systemd/system} "$SHIM_ROOT/usr/local/bin"
+        [ -n "${SHIM_SEED:-}" ] && [ -f "$SHIM_SEED/$h" ] && cp "$SHIM_SEED/$h" "$SHIM_ROOT/etc/default/q4o"
         cmd=$(sed -E "s#/etc/(default|systemd)#$SHIM_ROOT/etc/\1#g; s#/usr/local/bin/q4o#$SHIM_ROOT/usr/local/bin/q4o#g; s#cd [^ ]*/engine &&#cd $SHIM_ROOT/engine \&\&#" <<< "$cmd")
         bash -c "$cmd"; rc=$?
         for f in "$SHIM_ROOT"/etc/default/* "$SHIM_ROOT"/etc/systemd/system/*; do
