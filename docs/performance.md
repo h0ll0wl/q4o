@@ -26,6 +26,9 @@ matrix of 2026-12-18 (build 39aa013), with 0 NVMe timeouts and `GUARD_OK` on eve
 | original, greedy | 2021 | 35.3 | 35.4 | 88% | 123 |
 | original, temperature 0.3 | 2021 | 34.1 | 34.2 | 84% | 122 |
 
+- **One run per row, and runs differ.** The default at 130000 tokens, cold, on the same two boards: 35.1 tok/s on 2026-12-18, 34.1 and 32.3 on
+  12-21, 33.0 on 12-23, with the prompt read at 152, 147, 126 and 134 tok/s. The output was the same; the time spent waiting for the drives
+  changed, and why is not known. Compare two settings only within one session.
 - Reading 130000 tokens from nothing takes about 14 minutes 10 seconds. After that, each next message of the chat starts from its kept
   state in 1-2 seconds.
 - Through the HTTP server (the original weights, temperature 1.0), a chat request of 116729 tokens was read at 145.6 tok/s and decoded at
@@ -152,7 +155,8 @@ Every idea that was built or measured for speed, with its number. **Kept** is in
 | Host work between layers (rest of lever 2) | about 0.6 ms a token, in 30 µs pieces | not worth it |
 | Tensor parallelism across the boards | estimated 31-35 ms a token with 80 exchanges, no better than now | not built |
 | A third device for the uncached experts | estimated 35 → 37-38 tok/s cold (upper bound about 41); the output would no longer be bit-identical | parked |
-| `--chunk 1024` for prefill | the cheap thing to try first for prefill; not measured | open |
+| `--chunk 1024` for prefill (2026-12-23) | the prompt of 130000 at 154.3 against 134.3 tok/s in the same session; decode 32.5 against 33.0, about 90 fewer experts cached; the same output | open: one run, not the default yet |
+| The next guess beside the step, after a wrong guess (2026-12-21) | 33.5 tok/s between two runs of the old code at 34.1 and 32.3: no gain to see | dropped |
 
 The reasoning behind each, and the profiles, are in levers.md.
 

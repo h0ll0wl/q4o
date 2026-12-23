@@ -12,9 +12,9 @@ Measured on the service as it runs (P4F dense weights, temperature 0.3, two boar
 
 | | |
 |---|---|
-| Decode with 130000 tokens of context | **35.1 tok/s** |
+| Decode with 130000 tokens of context | **32-35 tok/s** (four runs on different days) |
 | Decode on a 2021-token prompt | **42.7 tok/s** |
-| Reading a new prompt | **152 tok/s** (130000 tokens in about 14 minutes) |
+| Reading a new prompt | **126-152 tok/s** (130000 tokens in 14-17 minutes) |
 | The next message of a chat | starts from its kept state in 1-2 s |
 | Context | 131072 tokens |
 | Agent eval, full run | passed: 29/33 scenarios against 25/33 for the original weights, no change made before a yes ([quality.md](docs/quality.md)) |
@@ -121,14 +121,12 @@ export of it (`tools/export-release.sh`) without the runs, the research, the des
 
 Apache License 2.0: [LICENSE](LICENSE). Copyright 2026 h0ll0wl: [NOTICE](NOTICE). Borrowed code and data, with their own licences: [engine/THIRD_PARTY.md](engine/THIRD_PARTY.md).
 
-## Status (2026-12-20)
+## Status (2026-12-23)
 
-- **Done:** Phase 3. The service runs P4F at temperature 0.3 and effort medium on both boards. Every speed lever on the list has been
-  tried, and the ones that pay are kept ([performance.md](docs/performance.md#levers-tried)).
-- **Parked:** a third device to hold the experts neither board caches. Estimated 35 → 37-38 tok/s cold, and the output would no longer be
-  bit-identical.
-- **Not built:** tensor parallelism (estimated no faster). Bigger prefill chunks (`--chunk 1024`) have not been measured.
-- **Needs time on the boards:** the service with the MTP file that `q4o convert` makes. Ours has its output matrix in Q4_K, that one in Q6_K:
-  52 MB more on the worker, speed and hit rate unmeasured ([convert.md](docs/convert.md#the-mtp-file-our-service-runs)).
-- **Not built in the agent eval:** tracks beyond its two, operations and home automation with security ([quality.md](docs/quality.md#tracks-not-built)).
-- **Waiting:** the next work, the booster join, has a design in the development repository and waits for the owner's approval.
+q4o works and runs every day on the two boards it was written for. It has not been tried on other boards, and it runs no other model.
+
+- **Speed:** every idea that was tried, with its number, is in [performance.md](docs/performance.md#levers-tried). Next: `--chunk 1024`, which read a
+  130000-token prompt 15% faster in its first test, with the same output. The default on two boards is still 512.
+- **The MTP file that `q4o convert` makes** has been run on both boards: the same output, about 4% slower than the smaller one our service uses
+  ([convert.md](docs/convert.md#the-mtp-file-our-service-runs)).
+- **Not run in one go:** the full conversion of the original model for two boards. Its parts have been.
