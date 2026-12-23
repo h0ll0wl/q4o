@@ -153,7 +153,7 @@ The two files differ in one tensor of 29, the rows of the output matrix that the
 | from `q4o convert` | Q6_K, as in the GGUF | 0.65 GB | only the GGUF | in the two-board bench, 2026-12-23 |
 | on our boards | Q4_K | 0.60 GB | also llama.cpp and an imatrix, for `requant.sh` | yes |
 
-With the file from `q4o convert` the worker holds 52 MB more. Measured in one session (130000 tokens, cold, temperature 0.3): 31.7 against 33.0 tok/s,
+With the file from `q4o convert` the worker holds 52 MB more. Measured in one session (130000 tokens, cold, temperature 0.3): 31.7 against 33.0 and 31.9 tok/s,
 83.1% against 83.9% of the guesses right, and 3.6 against 2.8 ms for a guess. The output is the same. `--dense` does
 not change `mtp.q4o`. Ours was made on the board, in `$Q4O_DATA/engine`, after `pack/requant.sh q4_k`:
 

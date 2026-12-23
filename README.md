@@ -12,7 +12,7 @@ Measured on the service as it runs (P4F dense weights, temperature 0.3, two boar
 
 | | |
 |---|---|
-| Decode with 130000 tokens of context | **32-35 tok/s** (four runs on different days) |
+| Decode with 130000 tokens of context | **32-35 tok/s** (five runs on three days) |
 | Decode on a 2021-token prompt | **42.7 tok/s** |
 | Reading a new prompt | **126-152 tok/s** (130000 tokens in 14-17 minutes) |
 | The next message of a chat | starts from its kept state in 1-2 s |
@@ -126,7 +126,7 @@ Apache License 2.0: [LICENSE](LICENSE). Copyright 2026 h0ll0wl: [NOTICE](NOTICE)
 q4o works and runs every day on the two boards it was written for. It has not been tried on other boards, and it runs no other model.
 
 - **Speed:** every idea that was tried, with its number, is in [performance.md](docs/performance.md#levers-tried). Next: `--chunk 1024`, which read a
-  130000-token prompt 15% faster in its first test, with the same output. The default on two boards is still 512.
-- **The MTP file that `q4o convert` makes** has been run on both boards: the same output, about 4% slower than the smaller one our service uses
+  130000-token prompt 15% faster than the runs before and after it, with the same output. The default on two boards is still 512.
+- **The MTP file that `q4o convert` makes** has been run on both boards: the same output, 1-4% slower than the smaller one our service uses
   ([convert.md](docs/convert.md#the-mtp-file-our-service-runs)).
 - **Not run in one go:** the full conversion of the original model for two boards. Its parts have been.
