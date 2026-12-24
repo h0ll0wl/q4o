@@ -1,25 +1,28 @@
 # q4o: Qwen4-35B-A3B on one or two Jetson Orin Nanos
 
-**q4o** ("Qwen for Orin") is an inference engine written only for one model, Qwen4-35B-A3B, on two Jetson Orin Nano 8 GB boards. The model file is 28.7 GB even at
-3 bits, far more than a board's 8 GB. q4o keeps the dense weights in GPU memory, caches as many experts as fit in the rest,
-and reads the others from the NVMe drive as each layer picks them. One board runs the first 21 layers and guesses the next token; the
-other runs the last 19, the output and an OpenAI-compatible HTTP server on the LAN.
+**q4o** ("Qwen for Orin") is an inference engine for one model, [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B), on one or two Jetson
+Orin Nano 8 GB boards. The model file is 28.7 GB even at 3 bits, far more than a board's 8 GB. q4o keeps the dense weights in GPU memory, caches
+as many experts as fit in the rest, and reads the others from the NVMe drive as each layer picks them. With two boards, one runs the first 21
+layers and guesses the next token; the other runs the last 19, the output and an OpenAI-compatible HTTP server on the LAN.
+
+It is a personal project, not affiliated with Qwen or NVIDIA. No weights are in this repository.
 
 ## What it does
 
-Measured on the service as it runs (P4F dense weights, temperature 0.3, two boards, cold after a fresh boot, 255 tokens out;
-[performance.md](docs/performance.md)):
+Measured on two boards with the settings we run every day: experts at 3 bits as in the GGUF, dense weights at 4 bits ("P4F",
+[quality.md](docs/quality.md)), temperature 0.3. Each run starts from a fresh boot with an empty cache and writes 255 tokens
+([performance.md](docs/performance.md)):
 
 | | |
 |---|---|
 | Decode with 130000 tokens of context | **32-35 tok/s** (five runs on three days) |
 | Decode on a 2021-token prompt | **42.7 tok/s** |
-| Reading a new prompt | **126-152 tok/s** (130000 tokens in 14-17 minutes) |
+| Reading a new prompt | **about 150 tok/s** from 6000 tokens up (130000 tokens in about 14 minutes), 90-125 tok/s for 700-2000 tokens |
 | The next message of a chat | starts from its kept state in 1-2 s |
 | Context | 131072 tokens |
-| Agent eval, full run | passed: 29/33 scenarios against 25/33 for the original weights, no change made before a yes ([quality.md](docs/quality.md)) |
+| Our own agent test (tool calls, 33 scenario runs) | 29 passed, against 25 for the GGUF's own weights; it never made a change before the user agreed ([quality.md](docs/quality.md)) |
 
-For comparison: the patched llama.cpp did 8.35-9.9 tok/s on one board, and q4o on one board does 12.3 with the original weights.
+For comparison, on one board: llama.cpp with our patches for this board did 8.35-9.9 tok/s (December 2026), and q4o does 12.3 with the same weights.
 
 ```mermaid
 flowchart LR
@@ -88,7 +91,7 @@ Every option, route, field and tool, with where it lives and its state, is in [d
 - **Two boards, bit-identical** to one board, with the worker guessing the next token to keep both busy.
 - **Experts from the drive** through io_uring with O_DIRECT, an expert cache with a usage profile, and a memory watchdog.
 - **Tools**: conversion (`q4o convert`), build and install (`install-q4o.sh`), benches (`bench-two.sh`), correctness checks (`q4o-check`, `run/check.sh`), the smoke
-  test. The agent eval (`eval/`) is in the development repository only.
+  test. The agent test itself is not published: its scenarios describe a real network.
 
 ## The documentation
 
@@ -111,22 +114,20 @@ Every option, route, field and tool, with where it lives and its state, is in [d
 | `engine/` | q4o: `common/` file formats and I/O, `pack/` the packer, `kernels/` CUDA, `run/` the engine, server and worker, `ref/` the CPU reference, `oracle/` reference data, `tests/`, `plans/`, and the templates of the two systemd units. |
 | `tools/` | Install, bench and board scripts, the NVMe heartbeat, and their tests. |
 | `q4o.env.example` | Everything that differs between two installations. |
-| `docs/` | This documentation. In the development repository also the designs, the research and the runs. |
+| `docs/` | This documentation. |
 
-q4o's public home is <https://github.com/h0ll0wl/q4o>. The project's first name was `orin-moe-engine`; older documents and some local directories
-still have it. A release is an
-export of it (`tools/export-release.sh`) without the runs, the research, the designs, the llama.cpp patches and the eval.
+The public repository, <https://github.com/h0ll0wl/q4o>, is exported from a private one, so its history has one commit per update. The raw run logs,
+the research notes and the agent test stay private; where a page names a file in `docs/runs/`, that is where it is.
 
 ## Licence
 
 Apache License 2.0: [LICENSE](LICENSE). Copyright 2026 h0ll0wl: [NOTICE](NOTICE). Borrowed code and data, with their own licences: [engine/THIRD_PARTY.md](engine/THIRD_PARTY.md).
 
-## Status (2026-12-23)
+## Status (2026-12-24)
 
 q4o works and runs every day on the two boards it was written for. It has not been tried on other boards, and it runs no other model.
 
-- **Speed:** every idea that was tried, with its number, is in [performance.md](docs/performance.md#levers-tried). Next: `--chunk 1024`, which read a
-  130000-token prompt 15% faster than the runs before and after it, with the same output. The default on two boards is still 512.
+- **Speed:** every idea that was tried, with its number, is in [performance.md](docs/performance.md#levers-tried).
 - **The MTP file that `q4o convert` makes** has been run on both boards: the same output, 1-4% slower than the smaller one our service uses
   ([convert.md](docs/convert.md#the-mtp-file-our-service-runs)).
 - **Not run in one go:** the full conversion of the original model for two boards. Its parts have been.

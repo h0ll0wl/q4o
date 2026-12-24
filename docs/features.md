@@ -68,7 +68,7 @@ makes a `q4o` with the commands that need no GPU (`engine/run/host.cpp`). There 
 | `--ahead N` | How many experts of the next layer to start reading on a guess, 0 to 8. | 4 with all 40 layers, 0 with part of them | service: 0 (a part) |
 | `--margin X` | Read ahead only experts this far above the 8th in the guessed router scores. | 0.05 | service: 0.05 |
 | `--graphs 0\|1` | Launch the GPU work between two expert reads as one captured CUDA graph. | 1 | service: 1 |
-| `--chunk N` | Tokens per layer pass in a prefill, 128 to 2048. | omitted: 2048 with all layers, 512 with part of them | service: 512 (two boards) |
+| `--chunk N` | Tokens per layer pass in a prefill, 128 to 2048. | omitted: 2048 with all layers, 1024 with part of them. Two boards: never more than 512 for fewer than 4096 new tokens | service: 1024 (two boards) |
 | `--default-temp X` | Server: the temperature for requests that do not set one, 0 to 2. | 1.0 | service: 0.3 |
 | `--default-effort E` | Server: the reasoning effort for requests that do not set one: `none`, `low`, `medium` or `high`. | medium | service: medium |
 | `--trace-blocks FILE` | For each generated token, each full-attention layer: the position, the layer and the 512 blocks it picked, as int32. Turns off the graphs, so it is slower. | off | study (lever 3, [performance.md](performance.md)) |

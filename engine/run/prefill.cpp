@@ -287,7 +287,8 @@ bool q4o_prefill(q4o_ctx * c, const int32_t * tok, int n, float * logits, const 
     if ((res_in || ask) == r.has(0)) { c->err = r.has(0) ? "layer 0 takes no residual" : "a range after layer 0 needs a residual"; return false; }
     if (logits && !r.has(N_LAYER - 1)) { c->err = "logits need layer 39"; return false; }
     for (int i = 0; i < n; i++) if (tok[i] < 0 || tok[i] >= N_VOCAB) { c->err = "no token " + std::to_string(tok[i]); return false; }
-    const auto size = [&](int at) { return std::min(c->b.chunk, n - at); };
+    const int most = ask && n < SHORT_PROMPT ? std::min(SHORT_CHUNK, c->b.chunk) : c->b.chunk;
+    const auto size = [&](int at) { return std::min(most, n - at); };
     // Two boards: the other one gets every chunk now and is always one ahead; its residual arrives while this board computes
     for (int at = 0; ask && at < n; at += size(at)) if (!c->far->ask(M_BATCH, c->n_past + at, tok + at, (size_t) size(at) * 4)) { c->err = c->far->err; return false; }
     const int start = c->n_past;

@@ -144,7 +144,7 @@ At start, each board logs one line:
 
 ```
 q4o: qwen4-35b-a3b on port 8080, context 131072, slots 482 1285 1285, 224 kept states
-q4o: layers 0-20 for another board on port 8090, context 131072, chunks of 512, slots 3383 0 0
+q4o: layers 0-20 for another board on port 8090, context 131072, chunks of 1024, slots 3310 0 0
 ```
 
 The slots are the expert cache, per expert class (layers 0-23, 24-31, 32-39). How much memory they take is in

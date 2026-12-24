@@ -155,7 +155,7 @@ Every idea that was built or measured for speed, with its number. **Kept** is in
 | Host work between layers (rest of lever 2) | about 0.6 ms a token, in 30 µs pieces | not worth it |
 | Tensor parallelism across the boards | estimated 31-35 ms a token with 80 exchanges, no better than now | not built |
 | A third device for the uncached experts | estimated 35 → 37-38 tok/s cold (upper bound about 41); the output would no longer be bit-identical | parked |
-| `--chunk 1024` for prefill (2026-12-23) | the prompt of 130000 at 154.3 against 134.3 and 133.9 tok/s in the same session; decode 32.5 against 33.0 and 31.9, about 90 fewer experts cached; the same output | open: one run, not the default yet |
+| Prefill chunks of 1024 instead of 512 on two boards (2026-12-23) | the prompt of 130000 at 154.3 against 134.3 and 133.9 tok/s in the same session; decode 32.5 against 33.0 and 31.9, about 90 fewer experts cached; the same output. Shorter prompts lose: 81 against 92 tok/s at 700 tokens, 97 against 106 at 1000 | kept from 4096 new tokens up; below that, 512. That build against the one before: 146 against 133 tok/s at 6000 tokens, 154 against 139 at 12000, no difference to see at 700-4200 |
 | The next guess beside the step, after a wrong guess (2026-12-21) | 33.5 tok/s between two runs of the old code at 34.1 and 32.3: no gain to see | dropped |
 
 The reasoning behind each, and the profiles, are in levers.md.

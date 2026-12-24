@@ -163,7 +163,7 @@ sequenceDiagram
     S->>K: longest kept state that is a prefix of the prompt
     K-->>S: found: load the head's half
     S->>W: M_LOAD: load the worker's half of the same state
-    loop prefill in chunks of 512, up to each boundary
+    loop prefill in chunks of 1024 (512 if short), up to each boundary
         S->>W: M_BATCH: chunk of tokens
         W-->>S: M_RESIDUAL for the chunk
         S->>S: layers 21-39 for the chunk
@@ -182,8 +182,9 @@ sequenceDiagram
 
 - **Boundaries.** The prompt is cut at three places where a later request will probably start: after the system part (shared by a
   client's conversations), after the last message, and after the answer. A state is kept only past 64 tokens (`MIN_SNAPSHOT`).
-- **Prefill.** Chunks of up to 512 tokens go through each layer together, so every expert a chunk needs is read once per chunk. The worker works on
-  chunk n+1 while the head works on chunk n. This reads 130000 tokens at about 152 tokens a second, in about 14 minutes.
+- **Prefill.** Chunks of up to 1024 tokens go through each layer together, so every expert a chunk needs is read once per chunk. The worker works on
+  chunk n+1 while the head works on chunk n, so fewer than 4096 new tokens go in chunks of 512: with one or two big ones the boards would take
+  turns. This reads 130000 tokens at about 154 tokens a second, in about 14 minutes.
 - **Kept states** (`engine/run/state.cpp`). A state holds what the tokens left behind: keys, values and index keys for the full-attention
   layers, the GDN states, the PLE history, and on the worker the MTP's window. Keys and values never change once written, so they are stored in
   4096-token segments that every state with the same start shares. The rest is a small file per state (computed from the code: about 31 MB

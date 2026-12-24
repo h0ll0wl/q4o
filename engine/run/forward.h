@@ -38,7 +38,8 @@ struct q4o_stats {          // since the context was made
 std::string stats_line(const q4o_stats & from, const q4o_stats & to, double seconds);
 
 constexpr int MAX_CHUNK = 2048;  // in a prefill every expert is read once per chunk, so it should be big
-constexpr int PART_CHUNK = 512;  // but two boards work at once on two chunks, so there should be many
+constexpr int PART_CHUNK = 1024;  // but two boards work at once on two chunks, so there should be many
+constexpr int SHORT_CHUNK = 512, SHORT_PROMPT = 4096;  // and more of them in a prefill of fewer tokens than this: measured, docs/performance.md
 struct batch_mem {               // scratch of a prefill: the first line for a whole chunk, the rest for a group of 128 tokens
     int chunk;
     float * res, * out, * inject, * weight; batch_q x_ffn;

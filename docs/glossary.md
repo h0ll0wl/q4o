@@ -7,7 +7,7 @@ Terms as this repository uses them. General terms (LLM, GPU, token, HTTP) are no
 | **arena** | The single GPU memory allocation q4o makes at startup, holding the dense weights, keys and values, states, scratch and expert slots (`engine/run/arena.cpp`). |
 | **batch path** | Running many tokens through a layer at once, as in a prefill. The other path is a **step**, one token. They round differently, so KLD is reported for both. |
 | **BF16** | The model's full-precision weights (bfloat16). P4F was quantized from them. |
-| **chunk** | The number of prompt tokens that go through a layer together in a prefill: 512 on two boards, 2048 on one (`--chunk`). |
+| **chunk** | The number of prompt tokens that go through a layer together in a prefill: 1024 on two boards (512 for fewer than 4096 new tokens), 2048 on one (`--chunk`). |
 | **class (of experts)** | The three groups of layers whose experts have different types and sizes: 0-23, 24-31, 32-39. The MTP layer is a fourth. |
 | **cold / repeat** | A bench's first run after a fresh boot, which reads the prompt from nothing; and its second run, which starts from the kept state with a warm cache. The cold number is the honest one. |
 | **dense weights** | Every weight that is not an expert: attention, GDN, the shared expert, hc, embeddings and the output matrix. They stay in GPU memory and are read for every token. |
